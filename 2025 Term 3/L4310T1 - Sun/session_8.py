@@ -4,7 +4,8 @@ import numpy as np
 import mediapipe as mp
 from ugot import ugot
 got = ugot.UGOT()
-got.initialize('192.168.1.120')
+got.initialize('192.168.1.183')
+got.open_camera()
 
 # Robot motion stubs
 def forward():
@@ -75,6 +76,11 @@ def main():
             if not ok:
                 break
 
+            frame_ugot = got.read_camera_data()
+            if frame_ugot:
+                nparr = np.frombuffer(frame_ugot, np.uint8)
+                data = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+
             frame_bgr = cv2.flip(frame_bgr, 1)
             frame_rgb = cv2.cvtColor(frame_bgr,  cv2.COLOR_BGR2RGB)
             results = hands.process(frame_rgb)
@@ -123,7 +129,9 @@ def main():
                 cv2.putText(frame_bgr, f"Command: {command}", (10, 65), cv2.FONT_HERSHEY_SIMPLEX,
                             0.9, (0, 255, 0), 2)
             
+            
             cv2.imshow("Hands", frame_bgr)
+            cv2.imshow("UGOT CAMERA", data)
             if cv2.waitKey(1) &0xFF == ord('q'):
                 break
 
