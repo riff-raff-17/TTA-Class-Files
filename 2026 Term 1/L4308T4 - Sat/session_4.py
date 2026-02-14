@@ -22,13 +22,13 @@ class Bullet:
             self.pos.y += h
         elif self.pos.y >= h:
             self.pos.y -= h
-        
+
         return self.lifetime > 0
-    
+
     def draw(self, surface):
         pygame.draw.circle(surface, (255, 240, 120),
                            (int(self.pos.x), int(self.pos.y)), self.radius)
-    
+
     def get_collision_circle(self):
         return self.pos, float(self.radius)
 
@@ -95,7 +95,7 @@ class Player:
     def try_fire(self):
         if self._fire_timer > 0.0:
             return None
-        
+
         forward = pygame.Vector2(1, 0).rotate(self.angle)
         spawn_pos = self.pos + forward * self.bullet_spawn_offset
         bullet_vel = self.vel + forward * self.bullet_speed
@@ -186,6 +186,9 @@ class Game:
     def draw(self):
         """Draw everything each frame."""
         self.screen.fill((25, 25, 35))
+
+        for b in self.bullets:
+            b.draw(self.screen)
 
         self.player.draw(self.screen)
         pygame.display.flip()
