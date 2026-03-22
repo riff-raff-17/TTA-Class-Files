@@ -195,7 +195,7 @@ class Player:
         self.radius = 16
 
         # Shooting
-        self.fire_cooldown = 0.05
+        self.fire_cooldown = 0.02
         self._fire_timer = 0.0
         self.bullet_speed = 650.0
         self.bullet_spawn_offset = self.radius + 4
