@@ -6,7 +6,11 @@ authors = [
     { name = "Rafa", email = "65214797+riff-raff-17@users.noreply.github.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "ipykernel>=7.3.0",
+    "pip>=26.2.1",
+    "ugot>=0.2.13",
+]
 
 [project.scripts]
 term-2 = "term_2:main"
