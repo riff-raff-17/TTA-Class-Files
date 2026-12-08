@@ -8,6 +8,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "ipykernel>=7.3.0",
+    "opencv-contrib-python>=5.1.0.95",
     "pip>=26.2.1",
     "pygame>=2.6.1",
     "ugot>=0.2.13",
