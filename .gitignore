@@ -15,9 +15,8 @@ build/
 
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
+*.so
 .env
 venv/
 .venv/
@@ -44,6 +43,13 @@ lightning_logs/
 wandb/
 
 
+# Datasets and models downloaded at runtime
+MNIST/
+yolo*.pt
+*.task
+*.weights
+
+
 # Runtime databases created by class code
 *.db
 
@@ -52,10 +58,6 @@ wandb/
 *.wav
 *.mp3
 *.aiff
-
-
-# Task files
-*.task
 
 
 # Fonts
