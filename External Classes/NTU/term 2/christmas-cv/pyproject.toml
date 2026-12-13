@@ -1,0 +1,11 @@
+[project]
+name = "christmas-cv"
+version = "1.0.0"
+description = "Festive computer-vision mini projects: Santa Hat Photo Booth and Webcam Snowfall"
+requires-python = ">=3.10"
+dependencies = [
+    # Pinned below 5 on purpose: OpenCV 5 moved the Haar face detector (and its
+    # XML files) out of the main package. Every 4.x wheel ships them built in.
+    "opencv-python>=4.10,<5",
+    "numpy>=1.26",
+]
