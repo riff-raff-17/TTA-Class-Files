@@ -117,12 +117,15 @@ def overlay_rgba(frame, overlay, x, y):
 # =========================================================================== #
 def make_christmas_card(photo, message="Merry Christmas!"):
     """Return a new image: the photo with a festive border and a greeting."""
-    # TODO (M4):
-    #  - add a border with cv2.copyMakeBorder(photo, top, bottom, left, right,
-    #    cv2.BORDER_CONSTANT, value=(B, G, R)) - make the bottom one tall for text
-    #  - write your message with cv2.putText (try cv2.FONT_HERSHEY_SCRIPT_COMPLEX)
-    #  - centre it using cv2.getTextSize(...)
-    #  - extra sparkle: today's date, a second inner border, little snowflakes...
+    h, w = photo.shape[:2]
+    side, top, bottom = 30, 30, 125
+    H, W = h + top + bottom, w + 2 * side
+
+    # Candy-cane stripes
+    yy, xx = np.mgrid[0:H, 0:W]
+    stripes = ((xx + yy) // 18) % 2 == 0
+    card = np.where(stripes[:, :, None], np.array((40, 30, 200), np.uint8), 
+                   np.array((245, 245, 245), np.uint8))
     return photo.copy()
 
 
