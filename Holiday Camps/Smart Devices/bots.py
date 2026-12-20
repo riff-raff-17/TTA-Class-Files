@@ -24,29 +24,74 @@ def random_bot(board):
     return random.choice(list(board.legal_moves))
 
 
+def captured_value(board, move):
+    """How much is the piece this move captures worth? (0 if it captures nothing)"""
+    if board.is_en_passant(move):
+        return PIECE_VALUES[chess.PAWN]  # the captured pawn isn't on to_square!
+    victim = board.piece_at(move.to_square)
+    if victim is None:
+        return 0
+    return PIECE_VALUES[victim.piece_type]
+
+
 def greedy_bot(board):
     """Checkmates if it can; otherwise captures the most valuable piece it can."""
-    # TODO
-    #   - loop over board.legal_moves
-    #   - what's on move.to_square? (board.piece_at) How much is it worth?
-    #   - bonus: push each move and check board.is_checkmate(), then pop it
-    return random_bot(board)
+    moves = list(board.legal_moves)
+    random.shuffle(moves)  # so ties are broken randomly
+
+    for move in moves:
+        board.push(move)
+        mate = board.is_checkmate()
+        board.pop()
+        if mate:
+            return move
+
+    return max(moves, key=lambda move: captured_value(board, move))
 
 
 def material(board, color):
     """My pieces' total value minus my opponent's, for `color`."""
-    # TODO
-    #   hint: len(board.pieces(chess.QUEEN, color)) counts that colour's queens
-    return 0
+    total = 0
+    for piece_type, value in PIECE_VALUES.items():
+        total += value * len(board.pieces(piece_type, color))
+        total -= value * len(board.pieces(piece_type, not color))
+    return total
 
 
 def lookahead_bot(board):
     """For each of my moves, assume the opponent replies as well as they can.
     Pick the move where that 'worst case' is best for me."""
-    # TODO
-    #   for each move: push it
-    #       for each reply: push it, score material(board, me), pop it
-    #       the worst case is the lowest of those scores
-    #   pop it, and remember the move with the best worst case
-    #   hint: use list(board.legal_moves) when you push/pop inside the loop
-    return random_bot(board)
+    me = board.turn
+    best_moves = []
+    best_worst_case = None
+
+    for move in list(board.legal_moves):
+        board.push(move)
+
+        if board.is_checkmate():
+            board.pop()
+            return move  # can't do better than that
+
+        if board.is_game_over():
+            worst_case = 0  # stalemate or another draw
+        else:
+            worst_case = None
+            for reply in list(board.legal_moves):
+                board.push(reply)
+                if board.is_checkmate():
+                    score = -1000  # we got mated
+                else:
+                    score = material(board, me)
+                board.pop()
+                if worst_case is None or score < worst_case:
+                    worst_case = score
+
+        board.pop()
+
+        if best_worst_case is None or worst_case > best_worst_case:
+            best_worst_case = worst_case
+            best_moves = [move]
+        elif worst_case == best_worst_case:
+            best_moves.append(move)
+
+    return random.choice(best_moves)
