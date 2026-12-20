@@ -1,7 +1,7 @@
 """
 Stockfish Coach: the file we write together.
 
-Run with:   python3 main.py
+Run with:   uv run main.py
 
 Work through the TODOs stage by stage. The program runs at every stage;
 each stage just makes it do more.
@@ -30,10 +30,16 @@ COACH_DEPTH = 12             # how many moves ahead the coach looks
 
 def try_move(board, from_square, to_square):
     """Return the legal move from from_square to to_square, or None if there isn't one."""
-    # TODO (Stage 1)
-    #   - build a chess.Move from the two squares
-    #   - check it's in board.legal_moves
-    #   - watch out: a pawn reaching the last rank needs promotion=chess.QUEEN
+    move = chess.Move(from_square, to_square)
+
+    # A pawn reaching the last rank has to promote: always pick a queen
+    piece = board.piece_at(from_square)
+    if piece is not None and piece.piece_type == chess.PAWN:
+        if chess.square_rank(to_square) in (0, 7):
+            move = chess.Move(from_square, to_square, promotion=chess.QUEEN)
+
+    if move in board.legal_moves:
+        return move
     return None
 
 
@@ -43,17 +49,17 @@ def try_move(board, from_square, to_square):
 
 def evaluate(coach, board):
     """How good is this position for White? In centipawns (100 = one pawn)."""
-    # TODO (Stage 2)
-    #   - ask the coach: coach.analyse(board, chess.engine.Limit(depth=COACH_DEPTH))
-    #   - the result is a dict; look at info["score"]
-    #   - get White's point of view, then a plain number (hint: mate_score=MATE_SCORE)
-    return 0
+    info = coach.analyse(board, chess.engine.Limit(depth=COACH_DEPTH))
+    # info["score"] is from the point of view of whoever is to move.
+    # .white() turns it to White's view; .score(mate_score=...) turns
+    # "mate in 3" into a plain (very big) number so we can do maths with it.
+    return info["score"].white().score(mate_score=MATE_SCORE)
 
 
 def score_to_fill(cp):
     """Turn centipawns into a bar fill: 0.0 = Black winning, 1.0 = White winning."""
-    # TODO (Stage 2)
-    return 0.5
+    cp = max(-1000, min(1000, cp))  # 10 pawns ahead is "totally winning"
+    return 0.5 + cp / 2000
 
 
 # --------------------------------------------------------------------------
@@ -61,23 +67,38 @@ def score_to_fill(cp):
 # --------------------------------------------------------------------------
 
 def classify(cp_loss):
-    """Name a move by how many centipawns it threw away.
-
-    Under 50: "Good",  50+: "Inaccuracy",  100+: "Mistake",  300+: "Blunder"
-    """
-    # TODO (Stage 3)
-    return "Good"
+    """Name a move by how many centipawns it threw away."""
+    if cp_loss == 0:
+        return "Brilliant!"
+    if cp_loss < 10:
+        return "Excellent!"
+    if cp_loss < 50:
+        return "Good"
+    if cp_loss < 100:
+        return "Inaccuracy"
+    if cp_loss < 300:
+        return "Mistake"
+    return "Blunder"
 
 
 def grade_move(coach, board, move):
     """Grade a move BEFORE it is played. Returns (label, cp_loss, best_move)."""
-    # TODO (Stage 3)
-    #   - analyse the position now: what's the best move, and how good is it
-    #     for the player about to move? (hint: .pov(board.turn))
-    #   - if they're playing the best move, it's "Best"
-    #   - otherwise push the move, analyse again (same point of view!), pop it
-    #   - the loss is score_before - score_after
-    return "Good", 0, None
+    limit = chess.engine.Limit(depth=COACH_DEPTH)
+    mover = board.turn
+
+    before = coach.analyse(board, limit)
+    best_move = before["pv"][0]
+    if move == best_move:
+        return "Best", 0, best_move
+    score_before = before["score"].pov(mover).score(mate_score=MATE_SCORE)
+
+    board.push(move)  # try the move...
+    after = coach.analyse(board, limit)
+    board.pop()  # ...and take it back again
+    score_after = after["score"].pov(mover).score(mate_score=MATE_SCORE)
+
+    cp_loss = max(0, score_before - score_after)
+    return classify(cp_loss), cp_loss, best_move
 
 
 # --------------------------------------------------------------------------
@@ -108,7 +129,13 @@ def main():
                 selected, arrow, eval_cp = None, None, 0
                 message, message_color = "New game. Your move!", None
 
-            # TODO (Stage 3 bonus): press U to take back your move and Stockfish's reply
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_u:
+                if board.turn == PLAYER_COLOR and len(board.move_stack) >= 2:
+                    board.pop()  # Stockfish's reply
+                    board.pop()  # your move
+                    selected = None  # keep the arrow: it shows the better move from here
+                    eval_cp = evaluate(coach, board)
+                    message, message_color = "Try again!", None
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:  # left click only
                 if board.turn != PLAYER_COLOR or board.is_game_over():
@@ -117,11 +144,37 @@ def main():
                 if square is None:
                     continue
 
-                # TODO (Stage 1)
-                #   First click: if it's one of our pieces, remember it in `selected`.
-                #   Second click: use try_move(). If it's legal, push it.
-                #   (Stage 2: update eval_cp after the move)
-                #   (Stage 3: grade the move BEFORE pushing it; set message, message_color, arrow)
+                if selected is None:
+                    # First click: pick up one of our own pieces
+                    piece = board.piece_at(square)
+                    if piece is not None and piece.color == PLAYER_COLOR:
+                        selected = square
+                else:
+                    # Second click: try to move there
+                    move = try_move(board, selected, square)
+                    if move is None:
+                        # Not a legal move. Clicked another of our pieces? Switch to it.
+                        piece = board.piece_at(square)
+                        if piece is not None and piece.color == PLAYER_COLOR:
+                            selected = square
+                        else:
+                            selected = None
+                        continue
+
+                    label, cp_loss, best_move = grade_move(coach, board, move)
+                    board.push(move)
+                    selected = None
+                    eval_cp = evaluate(coach, board)
+
+                    message_color = label_color(label)
+                    if label in ("Best", "Good"):
+                        message, arrow = f"{move.uci()}: {label}!", None
+                    else:
+                        message = (f"{move.uci()}: {label} (-{cp_loss / 100:.1f} pawns). "
+                                   f"Better was {best_move.uci()}\nPress U to take it back.")
+                        arrow = best_move
+
+
 
         if not running:
             break
@@ -135,9 +188,8 @@ def main():
 
         # ---- 3. Stockfish's turn
         if board.turn != PLAYER_COLOR and not board.is_game_over():
-            pass
-            # TODO (Stage 1): ask `opponent` for a move and push it
-            #   opponent.play(board, chess.engine.Limit(time=OPPONENT_THINK_TIME))
+            result = opponent.play(board, chess.engine.Limit(time=OPPONENT_THINK_TIME))
+            board.push(result.move)
             # TODO (Stage 2): update eval_cp
 
     opponent.quit()
